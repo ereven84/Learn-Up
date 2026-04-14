@@ -1,0 +1,937 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudyDesk</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ical.js/1.5.0/ical.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0f0f11;--surface:#18181c;--surface2:#22222a;--surface3:#2a2a35;
+    --accent:#c8f080;--accent2:#80c8f0;--accent3:#f080c8;
+    --text:#f0f0e8;--muted:#888880;--border:#333340;
+    --r:10px;--r2:16px
+  }
+  body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+  .app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+
+  /* SIDEBAR */
+  .sidebar{background:var(--surface);border-right:1px solid var(--border);padding:24px 16px;display:flex;flex-direction:column;gap:8px;position:sticky;top:0;height:100vh;overflow-y:auto}
+  .logo{font-family:'DM Serif Display',serif;font-size:22px;color:var(--accent);padding:8px 12px 20px;letter-spacing:-0.5px}
+  .logo span{color:var(--muted);font-size:14px;font-family:'DM Sans',sans-serif;display:block;font-weight:300}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r);cursor:pointer;transition:all .15s;font-size:14px;color:var(--muted);border:none;background:none;width:100%;text-align:left}
+  .nav-item:hover{background:var(--surface2);color:var(--text)}
+  .nav-item.active{background:var(--surface3);color:var(--text)}
+  .nav-item .icon{width:18px;text-align:center;font-size:16px}
+  .nav-section{font-size:11px;color:var(--muted);padding:12px 12px 4px;letter-spacing:.08em;text-transform:uppercase}
+  .sidebar-footer{margin-top:auto;padding-top:16px;border-top:1px solid var(--border)}
+  .badge{background:var(--accent);color:#111;font-size:11px;font-weight:600;padding:2px 7px;border-radius:20px;margin-left:auto}
+
+  /* MAIN */
+  .main{background:var(--bg);overflow-y:auto}
+  .panel{display:none;padding:32px;animation:fadeIn .2s}
+  .panel.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+  /* PAGE HEADER */
+  .page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+  .page-title{font-family:'DM Serif Display',serif;font-size:28px;letter-spacing:-0.5px}
+  .page-sub{color:var(--muted);font-size:14px;margin-top:4px}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:var(--r);border:none;cursor:pointer;font-size:14px;font-family:inherit;font-weight:500;transition:all .15s}
+  .btn-primary{background:var(--accent);color:#111}
+  .btn-primary:hover{opacity:.9}
+  .btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+  .btn-ghost:hover{background:var(--surface3)}
+  .btn-danger{background:#3a1a1a;color:#f09090;border:1px solid #5a2a2a}
+  .btn-sm{padding:6px 12px;font-size:13px}
+
+  /* CARDS */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:20px}
+  .card-grid{display:grid;gap:16px}
+  .card-grid-2{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+  .card-grid-3{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+
+  /* DASHBOARD */
+  .stat-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:24px}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:16px 20px}
+  .stat-val{font-size:28px;font-family:'DM Serif Display',serif;margin-bottom:2px}
+  .stat-label{font-size:12px;color:var(--muted)}
+  .stat-accent{border-left:3px solid var(--accent)}
+  .stat-blue{border-left:3px solid var(--accent2)}
+  .stat-pink{border-left:3px solid var(--accent3)}
+
+  /* UPLOAD ZONE */
+  .upload-zone{border:1.5px dashed var(--border);border-radius:var(--r2);padding:40px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface)}
+  .upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:var(--surface2)}
+  .upload-icon{font-size:32px;margin-bottom:12px}
+  .upload-title{font-size:16px;font-weight:500;margin-bottom:6px}
+  .upload-sub{font-size:13px;color:var(--muted)}
+
+  /* PDF LIST */
+  .pdf-item{display:flex;align-items:center;gap:16px;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:8px;transition:border-color .15s}
+  .pdf-item:hover{border-color:var(--border2)}
+  .pdf-icon{width:36px;height:44px;background:#2a1a0a;border:1px solid #5a3a1a;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#f09050;flex-shrink:0;font-weight:600}
+  .pdf-info{flex:1;min-width:0}
+  .pdf-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pdf-meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .pdf-actions{display:flex;gap:8px}
+  .tag{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500}
+  .tag-green{background:#1a2a0a;color:#80c040;border:1px solid #3a5a1a}
+  .tag-blue{background:#0a1a2a;color:#60a0e0;border:1px solid #1a3a5a}
+  .tag-pink{background:#2a0a1a;color:#e060a0;border:1px solid #5a1a3a}
+  .tag-yellow{background:#2a200a;color:#d0b040;border:1px solid #5a4a1a}
+
+  /* NOTES */
+  .notes-grid{display:grid;grid-template-columns:280px 1fr;gap:20px;height:calc(100vh - 140px)}
+  .notes-list{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);overflow-y:auto}
+  .note-item{padding:14px 16px;cursor:pointer;border-bottom:1px solid var(--border);transition:background .1s}
+  .note-item:hover{background:var(--surface2)}
+  .note-item.active{background:var(--surface3);border-left:3px solid var(--accent)}
+  .note-title{font-size:14px;font-weight:500;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .note-preview{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .note-date{font-size:11px;color:var(--muted);margin-top:4px}
+  .note-editor{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);display:flex;flex-direction:column;overflow:hidden}
+  .note-editor-header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+  .note-editor-title{background:none;border:none;font-family:'DM Serif Display',serif;font-size:22px;color:var(--text);flex:1;outline:none}
+  .note-editor-title::placeholder{color:var(--muted)}
+  .note-editor-body{flex:1;padding:20px;overflow-y:auto}
+  .note-textarea{width:100%;height:100%;background:none;border:none;color:var(--text);font-size:15px;font-family:inherit;line-height:1.7;outline:none;resize:none}
+  .note-textarea::placeholder{color:var(--muted)}
+
+  /* SCHEDULE */
+  .calendar-header{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;margin-bottom:4px}
+  .cal-day-label{text-align:center;font-size:12px;color:var(--muted);padding:8px 0;font-weight:500}
+  .calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--border)}
+  .cal-cell{background:var(--surface);min-height:80px;padding:8px;position:relative}
+  .cal-cell-today{background:var(--surface3)}
+  .cal-num{font-size:13px;font-weight:500;margin-bottom:4px}
+  .cal-num-today{color:var(--accent);font-weight:600}
+  .cal-event{font-size:11px;padding:2px 6px;border-radius:4px;margin-bottom:2px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .event-blue{background:#1a2a4a;color:#80b8f0}
+  .event-green{background:#1a2a0a;color:#80c040}
+  .event-pink{background:#3a0a2a;color:#e080c0}
+  .event-amber{background:#2a1a00;color:#d0a040}
+  .ical-upload{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r2);padding:24px;margin-bottom:24px;display:flex;align-items:center;gap:16px}
+  .ical-icon{font-size:28px}
+  .week-view{display:grid;grid-template-columns:50px repeat(7,1fr);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden}
+  .week-header{background:var(--surface2);padding:10px;text-align:center;font-size:13px;border-bottom:1px solid var(--border);font-weight:500}
+  .week-time{padding:8px 6px;font-size:11px;color:var(--muted);border-bottom:1px solid var(--border);border-right:1px solid var(--border);background:var(--surface);text-align:right}
+  .week-cell{border-bottom:1px solid var(--border);border-right:1px solid var(--border);min-height:40px;position:relative}
+
+  /* TODO */
+  .todo-input-row{display:flex;gap:10px;margin-bottom:20px}
+  .todo-input{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:10px 14px;color:var(--text);font-size:14px;font-family:inherit;outline:none}
+  .todo-input:focus{border-color:var(--accent)}
+  .todo-item{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:8px;transition:opacity .2s}
+  .todo-item.done{opacity:.4}
+  .todo-check{width:20px;height:20px;border:1.5px solid var(--border);border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;background:none}
+  .todo-check.checked{background:var(--accent);border-color:var(--accent);color:#111}
+  .todo-text{flex:1;font-size:14px}
+  .todo-text.done{text-decoration:line-through;color:var(--muted)}
+  .todo-due{font-size:12px;color:var(--muted)}
+  select.filter-select{background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:13px;padding:6px 10px;border-radius:var(--r);outline:none}
+
+  /* TIMER */
+  .timer-card{text-align:center;padding:40px;max-width:380px;margin:0 auto}
+  .timer-display{font-family:'DM Serif Display',serif;font-size:72px;letter-spacing:-2px;margin:20px 0;line-height:1}
+  .timer-subject{font-size:16px;color:var(--muted);margin-bottom:30px}
+  .timer-btn-row{display:flex;gap:12px;justify-content:center}
+  .timer-ring{width:200px;height:200px;margin:0 auto;position:relative}
+  .session-log{margin-top:24px}
+  .session-item{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:6px;font-size:13px}
+
+  /* EMPTY STATE */
+  .empty{text-align:center;padding:60px 20px;color:var(--muted)}
+  .empty-icon{font-size:40px;margin-bottom:12px}
+  .empty-text{font-size:16px;margin-bottom:6px;color:var(--text)}
+  .empty-sub{font-size:13px}
+
+  /* NAV TABS */
+  .tabs{display:flex;gap:4px;margin-bottom:24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:4px;width:fit-content}
+  .tab{padding:7px 16px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--muted);transition:all .15s;font-weight:500}
+  .tab.active{background:var(--surface3);color:var(--text)}
+
+  input[type=date],input[type=text],input[type=number]{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:9px 12px;color:var(--text);font-family:inherit;font-size:14px;outline:none}
+  input[type=date]:focus,input[type=text]:focus{border-color:var(--accent)}
+  input[type=file]{display:none}
+  label.file-label{cursor:pointer}
+
+  .progress-bar{height:6px;background:var(--surface3);border-radius:3px;overflow:hidden;margin-top:8px}
+  .progress-fill{height:100%;border-radius:3px;background:var(--accent);transition:width .3s}
+
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;display:flex;align-items:center;justify-content:center}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:28px;width:90%;max-width:480px}
+  .modal-title{font-family:'DM Serif Display',serif;font-size:20px;margin-bottom:20px}
+  .form-group{margin-bottom:16px}
+  .form-label{font-size:13px;color:var(--muted);margin-bottom:6px;display:block}
+  .form-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:10px 14px;color:var(--text);font-family:inherit;font-size:14px;outline:none}
+  .form-input:focus{border-color:var(--accent)}
+  .form-row{display:flex;gap:12px}
+  .form-row>*{flex:1}
+
+  .flashcard-container{perspective:800px;margin:0 auto;max-width:500px;cursor:pointer}
+  .flashcard{width:100%;height:240px;position:relative;transform-style:preserve-3d;transition:transform .5s}
+  .flashcard.flipped{transform:rotateY(180deg)}
+  .flashcard-face{position:absolute;inset:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);display:flex;align-items:center;justify-content:center;padding:32px;font-size:18px;text-align:center;backface-visibility:hidden}
+  .flashcard-back{transform:rotateY(180deg);background:var(--surface3)}
+  .card-counter{text-align:center;color:var(--muted);font-size:13px;margin-top:12px}
+  .fc-nav{display:flex;gap:12px;justify-content:center;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="logo">StudyDesk<span>Espace de travail</span></div>
+  <div class="nav-section">Principal</div>
+  <button class="nav-item active" onclick="show('dashboard')"><span class="icon">⬡</span> Tableau de bord</button>
+  <button class="nav-item" onclick="show('courses')"><span class="icon">📄</span> Mes cours <span class="badge" id="badge-pdf">0</span></button>
+  <button class="nav-item" onclick="show('schedule')"><span class="icon">🗓</span> Emploi du temps</button>
+  <button class="nav-item" onclick="show('notes')"><span class="icon">✏️</span> Notes <span class="badge" id="badge-notes">0</span></button>
+  <div class="nav-section">Outils</div>
+  <button class="nav-item" onclick="show('todo')"><span class="icon">✓</span> To-do list</button>
+  <button class="nav-item" onclick="show('flashcards')"><span class="icon">⚡</span> Flashcards</button>
+  <button class="nav-item" onclick="show('timer')"><span class="icon">⏱</span> Pomodoro</button>
+  <div class="sidebar-footer">
+    <div style="font-size:12px;color:var(--muted);padding:8px 12px">
+      <div id="clock" style="font-size:18px;font-family:'DM Serif Display',serif;color:var(--text);margin-bottom:2px"></div>
+      <div id="date-display"></div>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+
+<!-- DASHBOARD -->
+<div class="panel active" id="panel-dashboard">
+  <div class="page-header">
+    <div><div class="page-title">Bonjour 👋</div><div class="page-sub">Voici un résumé de ton espace de travail</div></div>
+  </div>
+  <div class="stat-row">
+    <div class="stat stat-accent"><div class="stat-val" id="stat-pdf">0</div><div class="stat-label">Cours PDF</div></div>
+    <div class="stat stat-blue"><div class="stat-val" id="stat-notes">0</div><div class="stat-label">Notes</div></div>
+    <div class="stat stat-pink"><div class="stat-val" id="stat-todos">0</div><div class="stat-label">Tâches restantes</div></div>
+    <div class="stat stat-accent"><div class="stat-val" id="stat-sessions">0</div><div class="stat-label">Sessions Pomodoro</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+    <div class="card">
+      <div style="font-size:13px;font-weight:600;margin-bottom:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Derniers cours</div>
+      <div id="dash-recent-pdf"><div class="empty" style="padding:20px"><div class="empty-icon" style="font-size:24px">📄</div><div style="font-size:13px">Aucun cours ajouté</div></div></div>
+    </div>
+    <div class="card">
+      <div style="font-size:13px;font-weight:600;margin-bottom:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Tâches à faire</div>
+      <div id="dash-todos"><div class="empty" style="padding:20px"><div class="empty-icon" style="font-size:24px">✓</div><div style="font-size:13px">Aucune tâche</div></div></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:20px">
+    <div style="font-size:13px;font-weight:600;margin-bottom:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Accès rapide</div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+      <button class="btn btn-ghost btn-sm" onclick="show('courses')">+ Ajouter un cours</button>
+      <button class="btn btn-ghost btn-sm" onclick="show('notes');newNote()">+ Nouvelle note</button>
+      <button class="btn btn-ghost btn-sm" onclick="show('todo')">+ Nouvelle tâche</button>
+      <button class="btn btn-ghost btn-sm" onclick="show('flashcards')">⚡ Réviser</button>
+      <button class="btn btn-ghost btn-sm" onclick="show('timer')">⏱ Démarrer Pomodoro</button>
+    </div>
+  </div>
+</div>
+
+<!-- COURSES -->
+<div class="panel" id="panel-courses">
+  <div class="page-header">
+    <div><div class="page-title">Mes cours</div><div class="page-sub">Stocke et organise tes PDF par matière</div></div>
+    <label class="file-label btn btn-primary" for="pdf-input">+ Ajouter un PDF</label>
+    <input type="file" id="pdf-input" accept=".pdf" multiple onchange="addPDFs(this.files)">
+  </div>
+  <div class="upload-zone" id="pdf-drop" onclick="document.getElementById('pdf-input').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="dropPDF(event)">
+    <div class="upload-icon">📂</div>
+    <div class="upload-title">Glisse tes PDF ici</div>
+    <div class="upload-sub">ou clique pour sélectionner • PDF jusqu'à 50 MB</div>
+  </div>
+  <div style="margin-top:20px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <span style="font-size:14px;color:var(--muted)" id="pdf-count">Aucun cours</span>
+      <select class="filter-select" id="pdf-filter" onchange="renderPDFs()">
+        <option value="">Toutes les matières</option>
+      </select>
+    </div>
+    <div id="pdf-list"></div>
+  </div>
+</div>
+
+<!-- SCHEDULE -->
+<div class="panel" id="panel-schedule">
+  <div class="page-header">
+    <div><div class="page-title">Emploi du temps</div><div class="page-sub">Importe ton fichier iCal ou ajoute des événements</div></div>
+    <div style="display:flex;gap:10px">
+      <label class="file-label btn btn-ghost" for="ical-input">📅 Importer iCal</label>
+      <input type="file" id="ical-input" accept=".ics" onchange="loadICal(this)">
+      <button class="btn btn-primary" onclick="openEventModal()">+ Événement</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="setCalView('week',this)">Semaine</div>
+    <div class="tab" onclick="setCalView('month',this)">Mois</div>
+  </div>
+  <div id="cal-nav" style="display:flex;align-items:center;gap:16px;margin-bottom:16px">
+    <button class="btn btn-ghost btn-sm" onclick="navCal(-1)">←</button>
+    <span id="cal-title" style="font-family:'DM Serif Display',serif;font-size:18px;flex:1;text-align:center"></span>
+    <button class="btn btn-ghost btn-sm" onclick="navToday()">Aujourd'hui</button>
+    <button class="btn btn-ghost btn-sm" onclick="navCal(1)">→</button>
+  </div>
+  <div id="calendar-view"></div>
+</div>
+
+<!-- NOTES -->
+<div class="panel" id="panel-notes">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+    <div class="page-title">Notes</div>
+    <button class="btn btn-primary" onclick="newNote()">+ Nouvelle note</button>
+  </div>
+  <div class="notes-grid" id="notes-layout">
+    <div class="notes-list" id="notes-list"></div>
+    <div class="note-editor" id="note-editor">
+      <div class="empty" style="padding:60px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <div class="empty-icon">✏️</div>
+        <div class="empty-text">Sélectionne une note</div>
+        <div class="empty-sub">ou crée-en une nouvelle</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TODO -->
+<div class="panel" id="panel-todo">
+  <div class="page-header">
+    <div><div class="page-title">To-do list</div><div class="page-sub">Gère tes tâches et deadlines</div></div>
+  </div>
+  <div class="todo-input-row">
+    <input class="todo-input" id="todo-input" placeholder="Nouvelle tâche... (appuie sur Entrée)" onkeydown="if(event.key==='Enter')addTodo()">
+    <input type="date" id="todo-date" style="width:160px">
+    <select class="filter-select" id="todo-subject" style="background:var(--surface2)">
+      <option value="">Matière</option>
+      <option value="Maths">Maths</option>
+      <option value="Physique">Physique</option>
+      <option value="Informatique">Informatique</option>
+      <option value="Littérature">Littérature</option>
+      <option value="Autre">Autre</option>
+    </select>
+    <button class="btn btn-primary" onclick="addTodo()">Ajouter</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:16px">
+    <button class="tab active" onclick="filterTodo('all',this)" id="ftab-all">Toutes</button>
+    <button class="tab" onclick="filterTodo('active',this)" id="ftab-active">À faire</button>
+    <button class="tab" onclick="filterTodo('done',this)" id="ftab-done">Terminées</button>
+  </div>
+  <div id="todo-list"></div>
+</div>
+
+<!-- FLASHCARDS -->
+<div class="panel" id="panel-flashcards">
+  <div class="page-header">
+    <div><div class="page-title">Flashcards</div><div class="page-sub">Révise avec des cartes question/réponse</div></div>
+    <button class="btn btn-primary" onclick="openFCModal()">+ Nouvelle carte</button>
+  </div>
+  <div id="fc-study" style="display:none">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+      <button class="btn btn-ghost btn-sm" onclick="stopStudy()">← Retour</button>
+      <span style="font-size:13px;color:var(--muted)" id="fc-deck-title"></span>
+    </div>
+    <div class="flashcard-container" onclick="flipCard()">
+      <div class="flashcard" id="flashcard">
+        <div class="flashcard-face" id="fc-front"></div>
+        <div class="flashcard-face flashcard-back" id="fc-back"></div>
+      </div>
+    </div>
+    <div class="card-counter" id="fc-counter"></div>
+    <div class="fc-nav">
+      <button class="btn btn-ghost" onclick="prevCard()">← Préc.</button>
+      <button class="btn btn-danger btn-sm" onclick="markCard(0)">✗ Difficile</button>
+      <button class="btn btn-primary btn-sm" onclick="markCard(1)">✓ Compris</button>
+      <button class="btn btn-ghost" onclick="nextCard()">Suiv. →</button>
+    </div>
+    <div id="fc-progress" style="margin-top:16px;max-width:500px;margin-left:auto;margin-right:auto">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px">
+        <span id="fc-prog-text"></span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="fc-prog-bar"></div></div>
+    </div>
+  </div>
+  <div id="fc-library">
+    <div id="fc-decks-grid" class="card-grid card-grid-2"></div>
+    <div style="margin-top:24px">
+      <div style="font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px">Toutes les cartes</div>
+      <div id="fc-all-cards"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TIMER -->
+<div class="panel" id="panel-timer">
+  <div class="page-header">
+    <div><div class="page-title">Pomodoro</div><div class="page-sub">Travaille en sessions de 25 min avec des pauses</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
+    <div class="card timer-card">
+      <div style="font-size:13px;color:var(--muted);margin-bottom:8px" id="timer-mode-label">Session de travail</div>
+      <svg width="200" height="200" viewBox="0 0 200 200" style="display:block;margin:0 auto">
+        <circle cx="100" cy="100" r="88" fill="none" stroke="var(--surface3)" stroke-width="8"/>
+        <circle cx="100" cy="100" r="88" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round"
+          stroke-dasharray="553" stroke-dashoffset="0" id="timer-ring" transform="rotate(-90 100 100)" style="transition:stroke-dashoffset .5s"/>
+      </svg>
+      <div class="timer-display" id="timer-display">25:00</div>
+      <div class="timer-subject"><input class="form-input" style="text-align:center;width:200px;background:var(--surface2)" id="timer-subject-input" placeholder="Matière étudiée..."></div>
+      <div class="timer-btn-row">
+        <button class="btn btn-ghost" onclick="resetTimer()">↺</button>
+        <button class="btn btn-primary" id="timer-btn" onclick="toggleTimer()" style="min-width:100px">Démarrer</button>
+        <button class="btn btn-ghost" onclick="skipTimer()">⏭</button>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:16px">
+        <button class="tab" onclick="setMode('work',this)" id="mode-work" style="font-size:12px">Travail 25m</button>
+        <button class="tab" onclick="setMode('short',this)" id="mode-short" style="font-size:12px">Pause 5m</button>
+        <button class="tab" onclick="setMode('long',this)" id="mode-long" style="font-size:12px">Longue 15m</button>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">Progression aujourd'hui</div>
+        <div class="stat-row" style="margin-bottom:0">
+          <div class="stat" style="background:var(--surface2)"><div class="stat-val" id="t-sessions">0</div><div class="stat-label">Sessions</div></div>
+          <div class="stat" style="background:var(--surface2)"><div class="stat-val" id="t-minutes">0m</div><div class="stat-label">Temps total</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">Historique des sessions</div>
+        <div id="session-log"><div style="font-size:13px;color:var(--muted)">Aucune session</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<!-- MODALS -->
+<div id="event-modal" style="display:none" class="modal-backdrop" onclick="if(event.target===this)closeModal('event-modal')">
+  <div class="modal">
+    <div class="modal-title">Nouvel événement</div>
+    <div class="form-group"><label class="form-label">Titre</label><input class="form-input" id="ev-title" placeholder="ex: Cours de Maths"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Date</label><input class="form-input" type="date" id="ev-date"></div>
+      <div class="form-group"><label class="form-label">Heure début</label><input class="form-input" type="time" id="ev-start" value="09:00"></div>
+      <div class="form-group"><label class="form-label">Heure fin</label><input class="form-input" type="time" id="ev-end" value="10:00"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Couleur</label>
+      <div style="display:flex;gap:8px">
+        <button onclick="selColor('event-blue',this)" class="btn btn-ghost btn-sm" style="background:#1a2a4a;color:#80b8f0">Cours</button>
+        <button onclick="selColor('event-green',this)" class="btn btn-ghost btn-sm" style="background:#1a2a0a;color:#80c040">TD</button>
+        <button onclick="selColor('event-pink',this)" class="btn btn-ghost btn-sm" style="background:#3a0a2a;color:#e080c0">Exam</button>
+        <button onclick="selColor('event-amber',this)" class="btn btn-ghost btn-sm" style="background:#2a1a00;color:#d0a040">Perso</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">
+      <button class="btn btn-ghost" onclick="closeModal('event-modal')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveEvent()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div id="fc-modal" style="display:none" class="modal-backdrop" onclick="if(event.target===this)closeModal('fc-modal')">
+  <div class="modal">
+    <div class="modal-title">Nouvelle flashcard</div>
+    <div class="form-group"><label class="form-label">Deck (matière)</label><input class="form-input" id="fc-deck-input" placeholder="ex: Mathématiques"></div>
+    <div class="form-group"><label class="form-label">Question (recto)</label><textarea class="form-input" id="fc-q-input" rows="3" placeholder="Quelle est la définition de..."></textarea></div>
+    <div class="form-group"><label class="form-label">Réponse (verso)</label><textarea class="form-input" id="fc-a-input" rows="3" placeholder="La définition est..."></textarea></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">
+      <button class="btn btn-ghost" onclick="closeModal('fc-modal')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveFlashcard()">Ajouter</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// STATE
+const S={
+  pdfs:[],
+  events:[],
+  notes:[],
+  todos:[],
+  flashcards:[],
+  sessions:[],
+  activeNote:null,
+  calDate:new Date(),
+  calView:'week',
+  fcStudying:false,
+  fcCurrentDeck:null,
+  fcIdx:0,
+  timerRunning:false,
+  timerInterval:null,
+  timerSeconds:25*60,
+  timerMode:'work',
+  timerTotal:25*60,
+  todoFilter:'all',
+  selEventColor:'event-blue',
+  todayMinutes:0,
+  todaySessions:0
+};
+
+// NAVIGATION
+function show(p){
+  document.querySelectorAll('.panel').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
+  document.getElementById('panel-'+p).classList.add('active');
+  event&&event.currentTarget&&event.currentTarget.classList.add('active');
+  if(p==='schedule')renderCalendar();
+  if(p==='notes')renderNotesList();
+  if(p==='todo')renderTodos();
+  if(p==='flashcards')renderFlashcards();
+  if(p==='dashboard')renderDashboard();
+}
+
+// CLOCK
+function updateClock(){
+  const now=new Date();
+  document.getElementById('clock').textContent=now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('date-display').textContent=now.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+}
+setInterval(updateClock,1000);updateClock();
+
+// PDF
+function addPDFs(files){
+  [...files].forEach(f=>{
+    if(!f.type.includes('pdf'))return;
+    const pdf={id:Date.now()+Math.random(),name:f.name,size:f.size,date:new Date().toLocaleDateString('fr-FR'),subject:'',url:URL.createObjectURL(f)};
+    S.pdfs.unshift(pdf);
+  });
+  renderPDFs();updateBadges();renderDashboard();
+}
+function dropPDF(e){
+  e.preventDefault();e.currentTarget.classList.remove('drag');
+  addPDFs(e.dataTransfer.files);
+}
+function renderPDFs(){
+  const filter=document.getElementById('pdf-filter').value;
+  const list=filter?S.pdfs.filter(p=>p.subject===filter):S.pdfs;
+  const el=document.getElementById('pdf-list');
+  const cnt=document.getElementById('pdf-count');
+  cnt.textContent=S.pdfs.length===0?'Aucun cours':S.pdfs.length+' cours';
+  if(!list.length){el.innerHTML=`<div class="empty"><div class="empty-icon">📄</div><div class="empty-text">Aucun PDF</div><div class="empty-sub">Glisse un PDF pour commencer</div></div>`;return;}
+  el.innerHTML=list.map(p=>`
+    <div class="pdf-item">
+      <div class="pdf-icon">PDF</div>
+      <div class="pdf-info">
+        <div class="pdf-name">${p.name}</div>
+        <div class="pdf-meta">${(p.size/1024/1024).toFixed(2)} MB • ${p.date}</div>
+      </div>
+      <div class="pdf-actions">
+        <a href="${p.url}" target="_blank" class="btn btn-ghost btn-sm">Ouvrir</a>
+        <button class="btn btn-danger btn-sm" onclick="deletePDF('${p.id}')">✕</button>
+      </div>
+    </div>`).join('');
+  // update filter options
+  const subjects=[...new Set(S.pdfs.filter(p=>p.subject).map(p=>p.subject))];
+  const sel=document.getElementById('pdf-filter');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">Toutes les matières</option>'+subjects.map(s=>`<option value="${s}"${s===cur?' selected':''}>${s}</option>`).join('');
+}
+function deletePDF(id){
+  S.pdfs=S.pdfs.filter(p=>p.id!==id);
+  renderPDFs();updateBadges();
+}
+
+// ICAL
+function loadICal(input){
+  const file=input.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const jcal=ICAL.parse(e.target.result);
+      const comp=new ICAL.Component(jcal);
+      const vevents=comp.getAllSubcomponents('vevent');
+      vevents.forEach(ve=>{
+        const ev=new ICAL.Event(ve);
+        const start=ev.startDate.toJSDate();
+        S.events.push({
+          id:Date.now()+Math.random(),
+          title:ev.summary||'Événement',
+          date:start,
+          start:start,
+          end:ev.endDate?ev.endDate.toJSDate():new Date(start.getTime()+3600000),
+          color:'event-blue',
+          fromICal:true
+        });
+      });
+      renderCalendar();
+      alert(`✓ ${vevents.length} événement(s) importé(s)`);
+    }catch(err){alert('Erreur lors de la lecture du fichier iCal');}
+  };
+  reader.readAsText(file);
+}
+
+// CALENDAR
+let calCurrentDate=new Date();
+function setCalView(v,el){
+  S.calView=v;
+  document.querySelectorAll('.tabs .tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderCalendar();
+}
+function navCal(dir){
+  if(S.calView==='week'){calCurrentDate=new Date(calCurrentDate);calCurrentDate.setDate(calCurrentDate.getDate()+dir*7);}
+  else{calCurrentDate=new Date(calCurrentDate);calCurrentDate.setMonth(calCurrentDate.getMonth()+dir);}
+  renderCalendar();
+}
+function navToday(){calCurrentDate=new Date();renderCalendar();}
+function openEventModal(){
+  document.getElementById('ev-date').value=new Date().toISOString().split('T')[0];
+  document.getElementById('event-modal').style.display='flex';
+}
+function closeModal(id){document.getElementById(id).style.display='none';}
+function selColor(c,btn){
+  S.selEventColor=c;
+  document.querySelectorAll('#event-modal .btn').forEach(b=>b.style.outline='none');
+  btn.style.outline='2px solid var(--accent)';
+}
+function saveEvent(){
+  const title=document.getElementById('ev-title').value;
+  if(!title)return;
+  const dateStr=document.getElementById('ev-date').value;
+  const startStr=document.getElementById('ev-start').value;
+  const endStr=document.getElementById('ev-end').value;
+  const [yr,mo,da]=dateStr.split('-').map(Number);
+  const [sh,sm]=startStr.split(':').map(Number);
+  const [eh,em]=endStr.split(':').map(Number);
+  S.events.push({id:Date.now(),title,date:new Date(yr,mo-1,da),start:new Date(yr,mo-1,da,sh,sm),end:new Date(yr,mo-1,da,eh,em),color:S.selEventColor});
+  closeModal('event-modal');
+  document.getElementById('ev-title').value='';
+  renderCalendar();
+}
+function renderCalendar(){
+  if(S.calView==='week')renderWeek();
+  else renderMonth();
+}
+function renderWeek(){
+  const today=new Date();
+  const startOfWeek=new Date(calCurrentDate);
+  const day=startOfWeek.getDay();
+  startOfWeek.setDate(startOfWeek.getDate()-(day===0?6:day-1));
+  const days=[];
+  for(let i=0;i<7;i++){const d=new Date(startOfWeek);d.setDate(d.getDate()+i);days.push(d);}
+  const endOfWeek=new Date(days[6]);endOfWeek.setHours(23,59,59);
+  document.getElementById('cal-title').textContent=
+    days[0].toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' – '+days[6].toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+  const dayNames=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+  const hours=[8,9,10,11,12,13,14,15,16,17,18,19,20];
+  let html=`<div class="week-view">
+    <div class="week-header" style="background:var(--surface)"></div>
+    ${days.map((d,i)=>{
+      const isToday=d.toDateString()===today.toDateString();
+      return`<div class="week-header" style="${isToday?'color:var(--accent);':''}">
+        ${dayNames[i]}<br><span style="font-size:18px;font-family:\'DM Serif Display\',serif">${d.getDate()}</span>
+      </div>`;
+    }).join('')}`;
+  hours.forEach(h=>{
+    html+=`<div class="week-time">${h}h</div>`;
+    days.forEach(d=>{
+      const cellEvents=S.events.filter(ev=>{
+        const evDate=ev.start instanceof Date?ev.start:new Date(ev.start);
+        return evDate.toDateString()===d.toDateString()&&evDate.getHours()===h;
+      });
+      html+=`<div class="week-cell">${cellEvents.map(ev=>`<div class="cal-event ${ev.color||'event-blue'}" style="font-size:10px;padding:2px 4px">${ev.title}</div>`).join('')}</div>`;
+    });
+  });
+  html+='</div>';
+  document.getElementById('calendar-view').innerHTML=html;
+}
+function renderMonth(){
+  const yr=calCurrentDate.getFullYear(),mo=calCurrentDate.getMonth();
+  document.getElementById('cal-title').textContent=new Date(yr,mo).toLocaleDateString('fr-FR',{month:'long',year:'numeric'}).replace(/^\w/,c=>c.toUpperCase());
+  const first=new Date(yr,mo,1);
+  const startDay=first.getDay()===0?6:first.getDay()-1;
+  const daysInMonth=new Date(yr,mo+1,0).getDate();
+  const today=new Date();
+  const dayNames=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+  let html=`<div class="calendar-header">${dayNames.map(d=>`<div class="cal-day-label">${d}</div>`).join('')}</div><div class="calendar-grid">`;
+  for(let i=0;i<startDay;i++)html+='<div class="cal-cell" style="opacity:.3"></div>';
+  for(let d=1;d<=daysInMonth;d++){
+    const date=new Date(yr,mo,d);
+    const isToday=date.toDateString()===today.toDateString();
+    const dayEvents=S.events.filter(ev=>{
+      const evD=ev.start instanceof Date?ev.start:new Date(ev.start);
+      return evD.toDateString()===date.toDateString();
+    });
+    html+=`<div class="cal-cell ${isToday?'cal-cell-today':''}">
+      <div class="cal-num ${isToday?'cal-num-today':''}">${d}</div>
+      ${dayEvents.slice(0,3).map(ev=>`<div class="cal-event ${ev.color||'event-blue'}">${ev.title}</div>`).join('')}
+      ${dayEvents.length>3?`<div style="font-size:10px;color:var(--muted)">+${dayEvents.length-3}</div>`:''}
+    </div>`;
+  }
+  html+='</div>';
+  document.getElementById('calendar-view').innerHTML=html;
+}
+
+// NOTES
+let noteDebounce;
+function newNote(){
+  const note={id:Date.now(),title:'Nouvelle note',content:'',date:new Date().toLocaleDateString('fr-FR')};
+  S.notes.unshift(note);
+  S.activeNote=note.id;
+  renderNotesList();
+  renderNoteEditor(note);
+  updateBadges();
+}
+function renderNotesList(){
+  const el=document.getElementById('notes-list');
+  if(!S.notes.length){el.innerHTML=`<div class="empty" style="padding:40px"><div class="empty-icon">✏️</div><div class="empty-text">Aucune note</div></div>`;return;}
+  el.innerHTML=S.notes.map(n=>`
+    <div class="note-item ${n.id===S.activeNote?'active':''}" onclick="selectNote(${n.id})">
+      <div class="note-title">${n.title||'Sans titre'}</div>
+      <div class="note-preview">${n.content.slice(0,60)||'Vide...'}</div>
+      <div class="note-date">${n.date}</div>
+    </div>`).join('');
+}
+function selectNote(id){
+  S.activeNote=id;
+  const note=S.notes.find(n=>n.id===id);
+  renderNotesList();
+  renderNoteEditor(note);
+}
+function renderNoteEditor(note){
+  document.getElementById('note-editor').innerHTML=`
+    <div class="note-editor-header">
+      <input class="note-editor-title" id="note-title-input" value="${note.title}" placeholder="Titre de la note" oninput="updateNote(${note.id},'title',this.value)">
+      <button class="btn btn-danger btn-sm" onclick="deleteNote(${note.id})">Supprimer</button>
+    </div>
+    <div class="note-editor-body">
+      <textarea class="note-textarea" id="note-body-input" placeholder="Commence à écrire..." oninput="updateNote(${note.id},'content',this.value)">${note.content}</textarea>
+    </div>`;
+}
+function updateNote(id,field,val){
+  const note=S.notes.find(n=>n.id===id);
+  if(note){note[field]=val;}
+  clearTimeout(noteDebounce);
+  noteDebounce=setTimeout(()=>renderNotesList(),300);
+}
+function deleteNote(id){
+  S.notes=S.notes.filter(n=>n.id!==id);
+  S.activeNote=null;
+  renderNotesList();
+  document.getElementById('note-editor').innerHTML=`<div class="empty" style="padding:60px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center"><div class="empty-icon">✏️</div><div class="empty-text">Sélectionne une note</div></div>`;
+  updateBadges();
+}
+
+// TODO
+function addTodo(){
+  const input=document.getElementById('todo-input');
+  const text=input.value.trim();if(!text)return;
+  const due=document.getElementById('todo-date').value;
+  const subject=document.getElementById('todo-subject').value;
+  S.todos.unshift({id:Date.now(),text,due,subject,done:false});
+  input.value='';
+  renderTodos();updateBadges();renderDashboard();
+}
+function filterTodo(f,el){
+  S.todoFilter=f;
+  document.querySelectorAll('#panel-todo .tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderTodos();
+}
+function renderTodos(){
+  const list=S.todos.filter(t=>S.todoFilter==='all'?true:S.todoFilter==='done'?t.done:!t.done);
+  const el=document.getElementById('todo-list');
+  if(!list.length){el.innerHTML=`<div class="empty"><div class="empty-icon">✓</div><div class="empty-text">Aucune tâche</div></div>`;return;}
+  el.innerHTML=list.map(t=>`
+    <div class="todo-item ${t.done?'done':''}">
+      <div class="todo-check ${t.done?'checked':''}" onclick="toggleTodo(${t.id})">${t.done?'✓':''}</div>
+      <div style="flex:1">
+        <div class="todo-text ${t.done?'done':''}">${t.text}</div>
+        <div style="display:flex;gap:8px;margin-top:4px">
+          ${t.subject?`<span class="tag tag-blue">${t.subject}</span>`:''}
+          ${t.due?`<span class="todo-due">📅 ${new Date(t.due).toLocaleDateString('fr-FR')}</span>`:''}
+        </div>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="deleteTodo(${t.id})">✕</button>
+    </div>`).join('');
+}
+function toggleTodo(id){const t=S.todos.find(x=>x.id===id);if(t)t.done=!t.done;renderTodos();updateBadges();renderDashboard();}
+function deleteTodo(id){S.todos=S.todos.filter(t=>t.id!==id);renderTodos();updateBadges();renderDashboard();}
+
+// FLASHCARDS
+function openFCModal(){document.getElementById('fc-modal').style.display='flex';}
+function saveFlashcard(){
+  const deck=document.getElementById('fc-deck-input').value||'Général';
+  const q=document.getElementById('fc-q-input').value;
+  const a=document.getElementById('fc-a-input').value;
+  if(!q||!a)return;
+  S.flashcards.push({id:Date.now(),deck,q,a,score:0});
+  document.getElementById('fc-deck-input').value='';
+  document.getElementById('fc-q-input').value='';
+  document.getElementById('fc-a-input').value='';
+  closeModal('fc-modal');
+  renderFlashcards();
+}
+function renderFlashcards(){
+  const decks=[...new Set(S.flashcards.map(c=>c.deck))];
+  const grid=document.getElementById('fc-decks-grid');
+  const all=document.getElementById('fc-all-cards');
+  if(!decks.length){
+    grid.innerHTML=`<div class="empty" style="padding:40px;grid-column:1/-1"><div class="empty-icon">⚡</div><div class="empty-text">Aucun deck</div><div class="empty-sub">Crée ta première flashcard</div></div>`;
+    all.innerHTML='';return;
+  }
+  grid.innerHTML=decks.map(d=>{
+    const cards=S.flashcards.filter(c=>c.deck===d);
+    const mastered=cards.filter(c=>c.score>0).length;
+    return`<div class="card" style="cursor:pointer" onclick="startStudy('${d}')">
+      <div style="font-size:20px;margin-bottom:8px">⚡</div>
+      <div style="font-size:16px;font-weight:500;margin-bottom:4px">${d}</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:10px">${cards.length} carte${cards.length>1?'s':''}</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${cards.length?Math.round(mastered/cards.length*100):0}%"></div></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">${mastered}/${cards.length} maîtrisées</div>
+    </div>`;
+  }).join('');
+  all.innerHTML=S.flashcards.map(c=>`
+    <div class="pdf-item">
+      <div style="flex:1">
+        <div style="font-size:14px;font-weight:500">${c.q}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">${c.a.slice(0,60)}... • <span class="tag tag-blue">${c.deck}</span></div>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="deleteFC(${c.id})">✕</button>
+    </div>`).join('');
+}
+function deleteFC(id){S.flashcards=S.flashcards.filter(c=>c.id!==id);renderFlashcards();}
+function startStudy(deck){
+  const cards=S.flashcards.filter(c=>c.deck===deck);if(!cards.length)return;
+  S.fcStudying=true;S.fcCurrentDeck=deck;S.fcIdx=0;
+  document.getElementById('fc-library').style.display='none';
+  document.getElementById('fc-study').style.display='block';
+  document.getElementById('fc-deck-title').textContent=deck;
+  document.getElementById('flashcard').classList.remove('flipped');
+  showCard();
+}
+function stopStudy(){
+  S.fcStudying=false;
+  document.getElementById('fc-library').style.display='block';
+  document.getElementById('fc-study').style.display='none';
+}
+function showCard(){
+  const cards=S.flashcards.filter(c=>c.deck===S.fcCurrentDeck);
+  const card=cards[S.fcIdx];
+  document.getElementById('fc-front').textContent=card.q;
+  document.getElementById('fc-back').textContent=card.a;
+  document.getElementById('flashcard').classList.remove('flipped');
+  document.getElementById('fc-counter').textContent=`${S.fcIdx+1} / ${cards.length}`;
+  const mastered=cards.filter(c=>c.score>0).length;
+  document.getElementById('fc-prog-text').textContent=`${mastered} / ${cards.length} maîtrisées`;
+  document.getElementById('fc-prog-bar').style.width=Math.round(mastered/cards.length*100)+'%';
+}
+function flipCard(){document.getElementById('flashcard').classList.toggle('flipped');}
+function nextCard(){const cards=S.flashcards.filter(c=>c.deck===S.fcCurrentDeck);S.fcIdx=(S.fcIdx+1)%cards.length;showCard();}
+function prevCard(){const cards=S.flashcards.filter(c=>c.deck===S.fcCurrentDeck);S.fcIdx=(S.fcIdx-1+cards.length)%cards.length;showCard();}
+function markCard(score){
+  const cards=S.flashcards.filter(c=>c.deck===S.fcCurrentDeck);
+  cards[S.fcIdx].score=score;
+  nextCard();
+}
+
+// POMODORO
+const MODES={work:25*60,short:5*60,long:15*60};
+function setMode(m,el){
+  if(S.timerRunning){clearInterval(S.timerInterval);S.timerRunning=false;document.getElementById('timer-btn').textContent='Démarrer';}
+  S.timerMode=m;
+  S.timerSeconds=MODES[m];S.timerTotal=MODES[m];
+  document.querySelectorAll('#panel-timer .tab').forEach(t=>t.classList.remove('active'));
+  el&&el.classList.add('active');
+  updateTimerDisplay();
+  document.getElementById('timer-mode-label').textContent=m==='work'?'Session de travail':m==='short'?'Petite pause':'Longue pause';
+}
+function toggleTimer(){
+  if(S.timerRunning){clearInterval(S.timerInterval);S.timerRunning=false;document.getElementById('timer-btn').textContent='Reprendre';}
+  else{
+    S.timerRunning=true;document.getElementById('timer-btn').textContent='Pause';
+    S.timerInterval=setInterval(()=>{
+      S.timerSeconds--;
+      updateTimerDisplay();
+      if(S.timerSeconds<=0){
+        clearInterval(S.timerInterval);S.timerRunning=false;
+        if(S.timerMode==='work'){
+          const subj=document.getElementById('timer-subject-input').value||'—';
+          S.sessions.push({subject:subj,duration:S.timerTotal/60,time:new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})});
+          S.todaySessions++;S.todayMinutes+=S.timerTotal/60;
+          renderSessions();updateBadges();renderDashboard();
+        }
+        document.getElementById('timer-btn').textContent='Démarrer';
+        S.timerSeconds=S.timerTotal;
+        updateTimerDisplay();
+      }
+    },1000);
+  }
+}
+function resetTimer(){clearInterval(S.timerInterval);S.timerRunning=false;S.timerSeconds=S.timerTotal;document.getElementById('timer-btn').textContent='Démarrer';updateTimerDisplay();}
+function skipTimer(){resetTimer();}
+function updateTimerDisplay(){
+  const m=Math.floor(S.timerSeconds/60).toString().padStart(2,'0');
+  const s=(S.timerSeconds%60).toString().padStart(2,'0');
+  document.getElementById('timer-display').textContent=`${m}:${s}`;
+  const frac=S.timerSeconds/S.timerTotal;
+  const circ=2*Math.PI*88;
+  document.getElementById('timer-ring').style.strokeDashoffset=circ*(1-frac);
+}
+function renderSessions(){
+  document.getElementById('t-sessions').textContent=S.todaySessions;
+  document.getElementById('t-minutes').textContent=S.todayMinutes+'m';
+  document.getElementById('stat-sessions').textContent=S.todaySessions;
+  const log=document.getElementById('session-log');
+  if(!S.sessions.length){log.innerHTML=`<div style="font-size:13px;color:var(--muted)">Aucune session</div>`;return;}
+  log.innerHTML=S.sessions.slice().reverse().map(s=>`
+    <div class="session-item">
+      <span>${s.subject}</span>
+      <span>${s.time} • <span class="tag tag-green">${s.duration}min</span></span>
+    </div>`).join('');
+}
+
+// BADGES
+function updateBadges(){
+  document.getElementById('badge-pdf').textContent=S.pdfs.length;
+  document.getElementById('badge-notes').textContent=S.notes.length;
+  document.getElementById('stat-pdf').textContent=S.pdfs.length;
+  document.getElementById('stat-notes').textContent=S.notes.length;
+  document.getElementById('stat-todos').textContent=S.todos.filter(t=>!t.done).length;
+}
+
+// DASHBOARD
+function renderDashboard(){
+  updateBadges();
+  const recentEl=document.getElementById('dash-recent-pdf');
+  if(S.pdfs.length){
+    recentEl.innerHTML=S.pdfs.slice(0,4).map(p=>`
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+        <div class="pdf-icon" style="width:28px;height:34px;font-size:10px">PDF</div>
+        <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div></div>
+        <a href="${p.url}" target="_blank" style="font-size:12px;color:var(--accent2)">↗</a>
+      </div>`).join('');
+  }
+  const todosEl=document.getElementById('dash-todos');
+  const pending=S.todos.filter(t=>!t.done);
+  if(pending.length){
+    todosEl.innerHTML=pending.slice(0,5).map(t=>`
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+        <div class="todo-check" onclick="toggleTodo(${t.id})" style="width:16px;height:16px"></div>
+        <div style="font-size:13px;flex:1">${t.text}</div>
+        ${t.due?`<span style="font-size:11px;color:var(--muted)">${new Date(t.due).toLocaleDateString('fr-FR')}</span>`:''}
+      </div>`).join('');
+  }
+}
+
+// INIT
+renderDashboard();
+renderCalendar();
+setMode('work',null);
+document.getElementById('mode-work').classList.add('active');
+</script>
+</body>
+</html>
